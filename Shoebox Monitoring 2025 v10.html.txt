@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>🎄 Christmas Shoebox Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+
+<style>
+body {
+    font-family: 'Fredoka', sans-serif;
+    background: linear-gradient(#c62828, #8e0000);
+    margin:0; padding:20px; color:white; overflow-x:hidden;
+}
+
+.garland {
+    width: 100%; text-align:center; font-size:40px;
+    font-family:'Mountains of Christmas', cursive;
+    margin-bottom:20px; text-shadow:2px 2px 6px black;
+}
+
+.container { width:95%; max-width:1200px; margin:auto; }
+.frost {
+    background: rgba(255,255,255,0.2);
+    border-radius:15px; padding:25px; margin-top:25px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 0 12px rgba(255,255,255,0.4);
+}
+
+textarea,input { width:100%; padding:10px; border-radius:8px; border:none; margin-top:6px; margin-bottom:15px; font-size:16px;}
+button {
+    width:100%; background:#43a047; color:white; padding:12px;
+    border-radius:10px; border:none; cursor:pointer; font-size:18px;
+    margin-top:10px; font-weight:bold;
+}
+button:hover{background:#2e7d32;}
+
+.tube-wrapper{
+    width:250px; height:500px; margin:auto; background: rgba(255,255,255,0.15);
+    border-radius:120px; border:4px solid #ffffffaa; position:relative;
+    box-shadow: inset 0 0 15px rgba(0,0,0,0.6), 0 0 20px white;
+    overflow:hidden;
+}
+.tube-fill{
+    width:100%; bottom:0; position:absolute; border-radius:120px;
+    background: repeating-linear-gradient(
+        45deg,
+        #ff5252,
+        #ff5252 20px,
+        #ffc107 20px,
+        #ffc107 40px
+    );
+    transition: height 1s ease;
+    box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+}
+.tube-target-line{
+    position:absolute; width:150%; left:-25%; height:6px;
+    background:#ffeb3b; box-shadow:0 0 10px #ffeb3b;
+}
+
+canvas:hover{ filter: drop-shadow(0 0 8px gold); transition:0.3s; }
+
+.export-buttons{ display:flex; gap:10px; margin-top:15px; }
+.export-buttons button{ flex:1; background:#1565c0; }
+.export-buttons button:hover{background:#0d47a1;}
+
+.snowflake{
+    position: fixed; top:-10px; color:white; font-size:1.2em;
+    animation: fall linear infinite; pointer-events:none; opacity:0.8;
+}
+@keyframes fall{0%{transform:translateY(-10px) rotate(0deg);}100%{transform:translateY(110vh) rotate(360deg);}}
+
+.export-capture {
+    display:flex;
+    justify-content:space-between;
+    gap:20px;
+    align-items:flex-start;
+}
+.export-capture > div { flex:1; text-align:center; }
+
+@media(max-width:900px){
+    .export-capture { flex-direction:column; align-items:center; }
+}
+</style>
+</head>
+<body>
+
+<div id="snow"></div>
+
+<div class="garland">🎅 Shoebox Collection Dashboard 🎄</div>
+
+<div class="container">
+
+<div class="frost">
+<label>Departments:</label>
+<textarea id="deptInput">HR, Finance, Logistics, Sales, IT</textarea>
+<label>Shoeboxes Received:</label>
+<textarea id="boxInput">120, 95, 160, 180, 140</textarea>
+<label>Total Target:</label>
+<input id="targetInput" type="number" value="1000">
+<button onclick="updateDashboard()">Update Dashboard</button>
+<div class="export-buttons">
+<button onclick="exportCharts()">📸 Export Charts (PNG)</button>
+<button onclick="exportPDF()">📄 Export PDF Report</button>
+</div>
+</div>
+
+<div class="frost export-capture">
+<div>
+<h2>🎁 Shoeboxes Per Department</h2>
+<canvas id="deptChart" width="600" height="500"></canvas>
+</div>
+
+<div>
+<h2>🎯 Overall Progress</h2>
+<div class="tube-wrapper" id="tubeContainer">
+    <div id="tubeFill" class="tube-fill"></div>
+    <div id="targetLine" class="tube-target-line"></div>
+</div>
+<div class="tube-label" id="tubeLabel"></div>
+</div>
+</div>
+
+</div>
+
+<script>
+let deptChart;
+const pastelColors=["#FFB3BA","#FFDFBA","#FFFFBA","#BAFFC9","#BAE1FF","#E3BAFF","#FFCFF0","#C7F0FF"];
+const icons=["🎁","🎄","⛄","🔔","🧦"];
+
+function createSnow(){
+    for(let i=0;i<50;i++){
+        const s=document.createElement("div");
+        s.className="snowflake"; s.innerHTML="❄";
+        s.style.left=Math.random()*100+"vw";
+        s.style.animationDuration=5+Math.random()*7+"s";
+        s.style.fontSize=(12+Math.random()*14)+"px";
+        document.body.appendChild(s);
+    }
+}
+createSnow();
+
+function updateDashboard(){
+    const deps=document.getElementById("deptInput").value.split(",").map(a=>a.trim());
+    const boxes=document.getElementById("boxInput").value.split(",").map(a=>Number(a));
+    const target=Number(document.getElementById("targetInput").value);
+    const total=boxes.reduce((a,b)=>a+b,0);
+
+    if(deptChart) deptChart.destroy();
+    const ctx=document.getElementById("deptChart").getContext('2d');
+    deptChart=new Chart(ctx,{
+        type:"bar",
+        data:{
+            labels:deps.map((d,i)=>icons[i % icons.length]+" "+d),
+            datasets:[{label:"Shoeboxes Received",data:boxes,backgroundColor:deps.map((_,i)=>pastelColors[i % pastelColors.length])}]
+        },
+        options:{
+            responsive:false,
+            maintainAspectRatio:false,
+            scales:{ x:{ticks:{color:"white"}}, y:{ticks:{color:"white"},beginAtZero:true} }
+        }
+    });
+
+    const h=500;
+    const percent=Math.min(total/target,1);
+    document.getElementById("tubeFill").style.height=(percent*h)+"px";
+    document.getElementById("tubeLabel").innerHTML=total.toLocaleString()+" / "+target.toLocaleString();
+}
+
+/* Export side-by-side charts and tube, retain colors, gradients, background */
+function exportCharts(){
+    document.querySelectorAll('.snowflake').forEach(s=>s.style.display='none');
+    const captureDiv=document.querySelector('.export-capture');
+    html2canvas(captureDiv,{useCORS:true, backgroundColor: null, allowTaint:true}).then(canvas=>{
+        const link=document.createElement("a");
+        link.download="shoebox-dashboard.png";
+        link.href=canvas.toDataURL("image/png");
+        link.click();
+        document.querySelectorAll('.snowflake').forEach(s=>s.style.display='block');
+    });
+}
+
+/* PDF Export */
+function exportPDF(){
+    document.querySelectorAll('.snowflake').forEach(s=>s.style.display='none');
+    html2canvas(document.querySelector('.export-capture'),{useCORS:true, backgroundColor: null, allowTaint:true}).then(canvas=>{
+        const img=canvas.toDataURL("image/png");
+        const pdf=new jspdf.jsPDF("p","mm","a4");
+        const width=210;
+        const height=canvas.height*(210/canvas.width);
+        pdf.addImage(img,"PNG",0,0,width,height);
+        pdf.save("shoebox-report.pdf");
+        document.querySelectorAll('.snowflake').forEach(s=>s.style.display='block');
+    });
+}
+
+updateDashboard();
+</script>
+</body>
+</html>
